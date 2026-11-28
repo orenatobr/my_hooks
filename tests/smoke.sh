@@ -16,17 +16,12 @@ jq empty "$s" || fail "settings.json invalid"
 sha1="$(shasum "$s" | cut -d' ' -f1)"
 "$REPO/install.sh" --with-iterm --with-mod >/dev/null
 [ "$(shasum "$s" | cut -d' ' -f1)" = "$sha1" ] || fail "second install changed settings.json (not idempotent)"
-[ "$(jq -r .advisorModel "$s")" = null ] || fail "model defaults must be opt-in (--with-models)"
-"$REPO/install.sh" --with-models >/dev/null
 [ "$(jq -r .advisorModel "$s")" = claude-opus-5-5 ] || fail "advisorModel not set"
 [ "$(jq -r .model "$s")" = claude-sonnet-5-5 ] || fail "model not set"
 [ "$(jq -r .effortLevel "$s")" = high ] || fail "effortLevel not set"
 [ "$(jq -r '.modelSettings["claude-sonnet-5-5"].effortLevel' "$s")" = high ] || fail "per-model effort not set"
 [ "$(jq -r .env.CLAUDE_CODE_SUBAGENT_MODEL "$s")" = claude-haiku-5-5 ] || fail "subagent model not set"
 [ "$(jq -r .theme "$s")" = dark ] || fail "models install dropped existing keys"
-sha1="$(shasum "$s" | cut -d' ' -f1)"
-"$REPO/install.sh" --with-models >/dev/null
-[ "$(shasum "$s" | cut -d' ' -f1)" = "$sha1" ] || fail "--with-models is not idempotent"
 for f in "$HOME"/.claude/scripts/*.sh; do bash -n "$f" || fail "syntax error in $f"; done
 for f in "$HOME"/.claude/scripts/*.py; do python3 -I -m py_compile "$f" || fail "syntax error in $f"; done
 for sk in git-guidelines attack-protection programming-best-practices tests-guidelines quality-gate llm-as-judge; do

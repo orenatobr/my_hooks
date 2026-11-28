@@ -11,7 +11,7 @@ Everything these hooks print or send to a model is en-US: `systemMessage` text, 
 1. Run `./install.sh --check`. If it reports a missing required tool (`bash`, `jq`, `python3`, `git`), install it, then rerun. Tell the user about missing optional tools and plugins, but do not block on them.
 2. Install the third-party pieces listed in README.md under Prerequisites if absent: the `andrej-karpathy-skills` plugin, the `humanizer` skill, the `graphify` skill and CLI. If you cannot fetch one, say so and continue.
 3. Run `./install.sh --dry-run` and read the output.
-4. Run `./install.sh`. Add `--with-iterm` only if the user runs iTerm2, `--with-mod` only if they want `/diff` and the editor opened on session start, and `--with-models` only if they want the pinned models (it overwrites `model`, `advisorModel`, `effortLevel`, `modelSettings` and `env.CLAUDE_CODE_SUBAGENT_MODEL`).
+4. Run `./install.sh`. Add `--with-iterm` only if the user runs iTerm2 and `--with-mod` only if they want `/diff` and the editor opened on session start. The install always pins `model`, `advisorModel`, `effortLevel`, `modelSettings` and `env.CLAUDE_CODE_SUBAGENT_MODEL` (see `settings/core.json`); tell the user before overwriting their own choices.
 5. Run `./tests/smoke.sh`. It must print `smoke: OK`.
 6. Tell the user to restart Claude Code and run `/hooks`.
 
