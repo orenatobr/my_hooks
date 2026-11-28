@@ -65,10 +65,9 @@ cd my_hooks
 ./install.sh --dry-run        # preview, changes nothing
 ./install.sh                  # core hooks
 ./install.sh --with-iterm --with-mod   # also the iTerm2 and git-diff-on-start extras
-./install.sh --with-models             # also pin models: Sonnet 5.5, advisor Opus 5.5, effort high, subagents Haiku 5.5
 ```
 
-The installer copies scripts to `~/.claude/scripts`, skills to `~/.claude/skills`, and merges the hook registrations from `settings/*.json` into `~/.claude/settings.json`. It keeps every other key, never adds a hook twice, and saves a backup of anything it replaces under `~/.claude/backups/my_hooks-<timestamp>/`. Set `CLAUDE_DIR` to install somewhere else.
+The installer copies scripts to `~/.claude/scripts`, skills to `~/.claude/skills`, and merges the hook registrations from `settings/*.json` into `~/.claude/settings.json`. It also sets `model` (Sonnet 5.5), `advisorModel` (Opus 5.5), `effortLevel` (high) and `env.CLAUDE_CODE_SUBAGENT_MODEL` (Haiku 5.5); edit `settings/core.json` to pick other models. It keeps every other key, never adds a hook twice, and saves a backup of anything it replaces under `~/.claude/backups/my_hooks-<timestamp>/`. Set `CLAUDE_DIR` to install somewhere else.
 
 Restart Claude Code, then run `/hooks` to confirm the entries. Run `./tests/smoke.sh` any time to check the installer and the en-US output in a throwaway home directory.
 
