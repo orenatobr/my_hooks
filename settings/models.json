@@ -1,0 +1,11 @@
+{
+  "model": "claude-sonnet-5-5",
+  "advisorModel": "claude-opus-5-5",
+  "effortLevel": "high",
+  "modelSettings": {
+    "claude-sonnet-5-5": { "effortLevel": "high" }
+  },
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "claude-haiku-5-5"
+  }
+}

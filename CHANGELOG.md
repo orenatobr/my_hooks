@@ -10,6 +10,9 @@ This project does not publish versioned releases yet, so entries live under
 
 ### Added
 
+- `./install.sh --with-models` (`settings/models.json`): sets `model` to Sonnet 5.5,
+  `advisorModel` to Opus 5.5, `effortLevel` (and the Sonnet 5.5 entry in `modelSettings`) to high and `CLAUDE_CODE_SUBAGENT_MODEL`
+  to Haiku 5.5. Opt-in, because it overwrites those four settings.
 - `goal_skills_gate.py`, a PreToolUse and Stop hook that makes a `/goal` turn load
   its six skills through the Skill tool before anything else, checked against
   the transcript instead of trusting the model (4 blocks per turn, then it
