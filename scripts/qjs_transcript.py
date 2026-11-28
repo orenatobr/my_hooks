@@ -8,6 +8,8 @@ request   text of that prompt
 response  assistant text and [action: Tool] markers since that prompt
 edits     number of Edit/Write/NotebookEdit tool calls since that prompt
 goal      JSON {goal, evidence} when a /goal Stop condition is active, else {}
+          (evidence = earlier work, then the current turn, both with the user's
+          own messages and tool details, so a long session cannot bury it)
 
 Hook feedback, skill bodies, "already loaded" reminders and tool results are
 also stored as "user" entries; they share the turn's promptId, so none of
@@ -18,6 +20,11 @@ import sys
 from typing import Any
 
 CAP = 20000
+# Goal evidence budget: the current turn always gets the larger share so a
+# long session cannot push the latest work out and make the judge repeat itself.
+CURRENT_CAP = 12000
+EARLIER_CAP = CAP - CURRENT_CAP
+DETAIL_CAP = 120
 GOAL_PREFIX = 'A session-scoped Stop hook is now active with condition: "'
 # Fallback when a transcript has no origin field at all (older versions).
 INJECTED = ("Base directory for this skill", "Stop hook feedback", "<system-reminder", "<local-command", "<command-")
@@ -74,10 +81,35 @@ def last_human(entries: list[dict[str, Any]]) -> int:
     return -1
 
 
-def assistant_pieces(entries: list[dict[str, Any]], start: int) -> list[str]:
-    """Assistant text blocks and tool markers after entries[start], in order."""
+def marker(block: dict[str, Any]) -> str:
+    """Tool marker with a short detail (command, file or skill) so the judge sees what ran."""
+    args = block.get("input") or {}
+    detail = args.get("command") or args.get("file_path") or args.get("skill") or ""
+    detail = " ".join(str(detail).split())[:DETAIL_CAP]
+    return "[action: %s%s]" % (block.get("name", "tool"), ": " + detail if detail else "")
+
+
+def human_message(d: dict[str, Any]) -> str:
+    """Text of a genuine human message, or "" for tool results, hooks and injected reminders."""
+    if d.get("type") != "user" or d.get("isSidechain") or d.get("isMeta"):
+        return ""
+    origin = (d.get("origin") or {}).get("kind")
+    if origin and origin != "human":
+        return ""
+    text = text_of((d.get("message") or {}).get("content")).strip()
+    return "" if text.startswith(INJECTED) or text.startswith(GOAL_PREFIX) else text
+
+
+def assistant_pieces(entries: list[dict[str, Any]], start: int, end: int | None = None,
+                     with_user: bool = False) -> list[str]:
+    """Assistant text blocks and tool markers in entries[start+1:end], in order.
+
+    with_user also emits the human's own messages as "[user] ...".
+    """
     pieces: list[str] = []
-    for d in entries[start + 1:]:
+    for d in entries[start + 1:end]:
+        if with_user and human_message(d):
+            pieces.append("[user] " + human_message(d))
         if d.get("type") != "assistant":
             continue
         content = (d.get("message") or {}).get("content")
@@ -90,7 +122,7 @@ def assistant_pieces(entries: list[dict[str, Any]], start: int) -> list[str]:
                 if b.get("type") == "text" and b.get("text"):
                     pieces.append(b["text"])
                 elif b.get("type") == "tool_use":
-                    pieces.append("[action: %s]" % b.get("name", "tool"))
+                    pieces.append(marker(b))
     return pieces
 
 
@@ -107,6 +139,30 @@ def find_goal(entries: list[dict[str, Any]]) -> tuple[str, int] | None:
         end = rest.find('". ')
         found = (rest[:end] if end != -1 else rest, i)
     return found
+
+
+def goal_evidence(entries: list[dict[str, Any]], goal_idx: int) -> str:
+    """Work since the goal was set, split into earlier work and the current turn.
+
+    Each part is tail-trimmed on its own. In the current turn the user's
+    opening message is always kept and only the work after it is trimmed, so
+    retries inside one turn cannot push the user's statement out.
+    """
+    cur = last_human(entries)
+    split = max(cur, goal_idx + 1)
+    earlier = "\n\n".join(assistant_pieces(entries, goal_idx, split, with_user=True))[-EARLIER_CAP:]
+    pieces = assistant_pieces(entries, split - 1, None, with_user=True)
+    n = 0
+    while n < len(pieces) and pieces[n].startswith("[user] "):
+        n += 1
+    head = "\n\n".join(pieces[:n])[:CURRENT_CAP // 2]
+    body = "\n\n".join(pieces[n:])[-(CURRENT_CAP - len(head)):]
+    current = "\n\n".join(x for x in (head, body) if x)
+    parts = []
+    if earlier:
+        parts.append("[EARLIER WORK, oldest trimmed]\n" + earlier)
+    parts.append("[CURRENT TURN, most recent]\n" + (current or "(nothing yet)"))
+    return "\n\n".join(parts)
 
 
 def main(argv: list[str]) -> int:
@@ -139,9 +195,7 @@ def main(argv: list[str]) -> int:
         if goal is None:
             print(json.dumps({}))
         else:
-            # Keep the END of the excerpt: the most recent work is what the judge must see.
-            evidence = "\n\n".join(assistant_pieces(entries, goal[1]))[-CAP:]
-            print(json.dumps({"goal": goal[0], "evidence": evidence}))
+            print(json.dumps({"goal": goal[0], "evidence": goal_evidence(entries, goal[1])}))
     return 0
 
 

@@ -64,7 +64,8 @@ elif [ -n "$goal_text" ]; then
   prompt="You are an independent reviewer acting as an LLM judge. The user set this goal for the session:
 \"$goal_text\"
 
-Below is an excerpt of what the assistant did/said while working on it (text responses and [action: Tool] markers, in order). Score 0 to 10 how well the goal has been satisfied so far (10 = fully and correctly achieved, 0 = not addressed at all). $FMT
+Below is an excerpt of the session since the goal was set: the user's messages ([user]), the assistant's text and [action: Tool: detail] markers, in order. It has two parts: EARLIER WORK (old, trimmed) and CURRENT TURN (most recent, what you are judging now).
+Judge the state of the goal as of the end of CURRENT TURN. What the user states in [user] messages about the work done (facts read, tests run) is evidence. Earlier problems that CURRENT TURN resolved or that the user answered are not gaps anymore. List only gaps that still hold now, each tied to something concrete in the excerpt, and do not repeat an old complaint just because it appeared earlier. If the only blocker is something the assistant cannot do (for example a physical test only the user can run), say so instead of scoring it as unaddressed work. Score 0 to 10 how well the goal has been satisfied so far (10 = fully and correctly achieved, 0 = not addressed at all). $FMT
 
 --- TRANSCRIPT EXCERPT ---
 $evidence"
