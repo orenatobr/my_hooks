@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # Installs the my_hooks Claude Code hooks into ~/.claude (or $CLAUDE_DIR).
 # Idempotent: re-running changes nothing. Existing files that differ are backed up first.
-# Usage: ./install.sh [--dry-run] [--with-iterm] [--with-mod] [--check]
+# Usage: ./install.sh [--dry-run] [--with-iterm] [--with-mod] [--with-models] [--check]
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLAUDE_DIR="${CLAUDE_DIR:-$HOME/.claude}"
-dry=0; iterm=0; mod=0; check=0
+dry=0; iterm=0; mod=0; models=0; check=0
 for a in "$@"; do
   case "$a" in
     --dry-run) dry=1 ;;
     --with-iterm) iterm=1 ;;
     --with-mod) mod=1 ;;
+    --with-models) models=1 ;;
     --check) check=1 ;;
     -h|--help) sed -n '2,5p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $a" >&2; exit 2 ;;
@@ -77,12 +78,14 @@ settings="$CLAUDE_DIR/settings.json"
 parts=("$REPO/settings/core.json")
 [ "$iterm" = 1 ] && parts+=("$REPO/settings/iterm.json")
 [ "$mod" = 1 ] && parts+=("$REPO/settings/mod.json")
+[ "$models" = 1 ] && parts+=("$REPO/settings/models.json")
 if [ "$dry" = 1 ]; then
   say "[dry-run] would merge ${parts[*]##*/} into $settings"
 else
   mkdir -p "$backup"; cp "$settings" "$backup/settings.json"
-  fragment="$(jq -s 'reduce .[] as $p ({hooks: {}, env: {}};
+  fragment="$(jq -s 'reduce .[] as $p ({hooks: {}, env: {}, top: {}};
       .env += ($p.env // {})
+      | .top += ($p | del(.hooks, .env))
       | .hooks = (reduce (($p.hooks // {}) | to_entries[]) as $e (.hooks; .[$e.key] += $e.value)))' "${parts[@]}")"
   tmp="$(mktemp)"
   # A group is added only when no existing group already runs the same first command ($HOME-normalized).
@@ -92,7 +95,8 @@ else
     reduce ($new.hooks | to_entries[]) as $e (.;
       .hooks[$e.key] = ((.hooks[$e.key] // []) as $cur
         | $cur + [ $e.value[] | select(first_cmd as $c | ($cur | any(first_cmd == $c)) | not) ]))
-    | .env = ((.env // {}) + $new.env)' "$settings" > "$tmp"
+    | .env = ((.env // {}) + $new.env)
+    | . * $new.top' "$settings" > "$tmp"
   jq empty "$tmp"
   mv "$tmp" "$settings"
 fi
