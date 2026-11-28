@@ -28,5 +28,9 @@ This project does not publish versioned releases yet, so entries live under
 
 ### Fixed
 
+- `llm-judge.sh` no longer repeats an old verdict in long `/goal` sessions. The
+  goal evidence now has an earlier part and a current-turn part trimmed
+  separately, includes the user's own messages and tool details (command, file,
+  skill), and the prompt tells the judge to list only gaps that still hold.
 - CI unit-test step no longer writes `__pycache__` into `scripts/`, which broke the
   installer in the smoke step.
