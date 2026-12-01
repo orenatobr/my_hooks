@@ -1,22 +1,25 @@
 #!/usr/bin/env bash
 # Installs the my_hooks Claude Code hooks into ~/.claude (or $CLAUDE_DIR).
 # Idempotent: re-running changes nothing. Existing files that differ are backed up first.
-# Usage: ./install.sh [--dry-run] [--with-iterm] [--with-mod] [--with-ide] [--check]
+# Usage: ./install.sh [--dry-run] [--with-iterm] [--with-mod] [--with-ide] [--check] [--phone +E164] [--no-notify]
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLAUDE_DIR="${CLAUDE_DIR:-$HOME/.claude}"
-dry=0; iterm=0; mod=0; ide=0; check=0
-for a in "$@"; do
-  case "$a" in
+dry=0; iterm=0; mod=0; ide=0; check=0; notify=1; phone_arg="${MY_HOOKS_PHONE:-}"
+while [ $# -gt 0 ]; do
+  case "$1" in
     --dry-run) dry=1 ;;
     --with-iterm) iterm=1 ;;
     --with-mod) mod=1 ;;
     --with-ide) ide=1 ;;
     --check) check=1 ;;
+    --no-notify) notify=0 ;;
+    --phone) [ $# -ge 2 ] || { echo "--phone needs a number" >&2; exit 2; }; phone_arg="$2"; shift ;;
     -h|--help) sed -n '2,5p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) echo "unknown option: $a" >&2; exit 2 ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
+  shift
 done
 
 say() { printf '%s\n' "$*"; }
@@ -50,6 +53,7 @@ backup_if_differs() {  # src dst
 # 2. Scripts.
 run mkdir -p "$CLAUDE_DIR/scripts"
 for f in "$REPO"/scripts/*; do
+  [ -f "$f" ] || continue  # skips __pycache__ left behind by running the tests locally
   dst="$CLAUDE_DIR/scripts/$(basename "$f")"
   backup_if_differs "$f" "$dst"
   run cp -p "$f" "$dst"
@@ -114,6 +118,45 @@ else
     | . * $new.top' "$settings" > "$tmp"
   jq empty "$tmp"
   mv "$tmp" "$settings"
+fi
+
+# 6. ntfy.sh push when a session finishes (quality-judge-stop.sh -> ntfy-notify.sh).
+# The topic, phone number and token live only in $CLAUDE_DIR/my_hooks.env (mode 600), never in this repo.
+# The topic is random (on a public ntfy server it is the only secret). A phone number is optional:
+# ntfy has no SMS, it only uses the number for a voice call, which also needs NTFY_TOKEN.
+# Phone: --phone, $MY_HOOKS_PHONE, or an interactive prompt on a first setup. Token: $MY_HOOKS_NTFY_TOKEN or prompt.
+envf="$CLAUDE_DIR/my_hooks.env"
+env_get() { { sed -n "s/^$1=//p" "$envf" 2>/dev/null || true; } | tail -1; }
+if [ "$notify" = 1 ] && [ "$dry" = 1 ]; then
+  say "[dry-run] would create or update $envf (ntfy topic, optional phone)"
+elif [ "$notify" = 1 ]; then
+  topic="$(env_get NTFY_TOPIC)"; server="$(env_get NTFY_SERVER)"
+  phone="${phone_arg:-$(env_get NTFY_PHONE)}"; token="${MY_HOOKS_NTFY_TOKEN:-$(env_get NTFY_TOKEN)}"
+  first=0; [ -n "$topic" ] || first=1
+  if [ -z "$phone" ] && [ "$first" = 1 ] && [ -t 0 ]; then
+    read -r -p "Phone number for ntfy voice calls, E.164 like +351912345678 (empty = push only): " phone || phone=""
+  fi
+  if [ -n "$phone" ] && ! [[ "$phone" =~ ^\+[1-9][0-9]{6,14}$ ]]; then
+    say "warning: phone number ignored, expected E.164 like +351912345678"; phone="$(env_get NTFY_PHONE)"
+  fi
+  if [ -n "$phone" ] && [ -z "$token" ] && [ -t 0 ]; then
+    read -r -s -p "ntfy access token for the voice call (empty = push only): " token || token=""; echo
+  fi
+  [ -n "$topic" ] || topic="myhooks-$(python3 -c 'import secrets; print(secrets.token_hex(12))')"
+  (
+    umask 077
+    {
+      printf 'NTFY_TOPIC=%s\n' "$topic"
+      [ -z "$server" ] || printf 'NTFY_SERVER=%s\n' "$server"
+      [ -z "$phone" ] || printf 'NTFY_PHONE=%s\n' "$phone"
+      [ -z "$token" ] || printf 'NTFY_TOKEN=%s\n' "$token"
+    } > "$envf.tmp"
+  )
+  mv "$envf.tmp" "$envf"
+  if [ "$first" = 1 ]; then
+    say "ntfy: subscribe to https://ntfy.sh/$topic in the ntfy app (iOS or Android) to get the push."
+  fi
+  [ -z "$phone" ] || [ -n "$token" ] || say "note: voice call to the phone number needs NTFY_TOKEN in $envf (ntfy.sh Pro); push works without it."
 fi
 
 say "done. Restart Claude Code, then type /hooks to confirm. Backups (if any): $backup"

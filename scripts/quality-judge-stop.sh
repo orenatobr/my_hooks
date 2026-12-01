@@ -13,7 +13,7 @@
 #   judge fail              -> block: iterate with the session model, rerun both
 #   both ok, code task      -> block once: ask commit / branch / PR via /git-guidelines
 #   both ok                 -> block once: persist findings in the Obsidian vault
-#   done                    -> release
+#   done                    -> push via ntfy.sh (ntfy-notify.sh, if configured), release
 # Safety valves: 3 failed rounds or 8 blocks in one turn release with a warning.
 set -u
 
@@ -172,7 +172,13 @@ if [ ! -f "$flag" ]; then
         Persisting findings in the Obsidian vault: $folder"
 fi
 
-# 7. Done.
+# 7. Done. Push to the phone once per turn (no-op when ntfy is not configured).
+if [ "$(cat "$state/ntfy_sent" 2>/dev/null)" != "$turn" ]; then
+  printf '%s' "$turn" > "$state/ntfy_sent"
+  session_name="$(jq -r 'select(.customTitle != null) | .customTitle' "$transcript_path" 2>/dev/null | tail -1)"
+  [ -n "$session_name" ] || session_name="$(basename "$origin_cwd")"
+  "$SCRIPT_DIR/ntfy-notify.sh" --session "$session_name" >/dev/null 2>&1 || true
+fi
 summary="$(jq -r '[.checks[] | .name + ": " + .status] | join(" | ")' "$state/gate.json" 2>/dev/null)"
 judge_line="$(jq -r '(.judge) + " " + ((.score // "n/a")|tostring) + "/10 (" + (.mode) + ")"' "$state/judge.json" 2>/dev/null)"
 sysmsg "

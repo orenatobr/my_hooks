@@ -45,6 +45,61 @@ if command -v node >/dev/null 2>&1; then
   node --test "$REPO/ide/terminal-on-start/extension.test.js" >/dev/null 2>&1 || fail "extension unit tests failed"
 fi
 
+# ntfy.sh push: topic created once and kept, phone number only in the 0600 env file, payload checked with a stubbed curl.
+envf="$HOME/.claude/my_hooks.env"
+mode() { stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }
+[ -f "$envf" ] || fail "install did not create my_hooks.env"
+[ "$(mode "$envf")" = 600 ] || fail "my_hooks.env is not mode 600"
+topic="$(sed -n 's/^NTFY_TOPIC=//p' "$envf")"
+[[ "$topic" =~ ^myhooks-[0-9a-f]{24}$ ]] || fail "ntfy topic is not random: $topic"
+"$REPO/install.sh" --phone +15550001234 >/dev/null
+[ "$(sed -n 's/^NTFY_TOPIC=//p' "$envf")" = "$topic" ] || fail "reinstall changed the ntfy topic"
+[ "$(sed -n 's/^NTFY_PHONE=//p' "$envf")" = +15550001234 ] || fail "--phone was not stored"
+[ "$(mode "$envf")" = 600 ] || fail "my_hooks.env lost mode 600"
+cat > "$T/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >> "$STUB_LOG"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --data-binary) cat "${2#@}" > "$STUB_BODY"; shift ;;
+    -H) case "$2" in @*) cat "${2#@}" > "$STUB_AUTH" ;; esac; shift ;;
+  esac
+  shift
+done
+STUB
+chmod +x "$T/bin/curl"
+export STUB_LOG="$T/curl.log" STUB_BODY="$T/body.json" STUB_AUTH="$T/auth.txt"
+notify() { PATH="$T/bin:$PATH" "$HOME/.claude/scripts/ntfy-notify.sh" --session my-session; }
+notify
+[ "$(jq -r .topic "$STUB_BODY")" = "$topic" ] || fail "ntfy payload has the wrong topic"
+[ "$(jq -r .title "$STUB_BODY")" = my-session ] || fail "ntfy title is not the session name"
+jq -e '.message | test("finished")' "$STUB_BODY" >/dev/null || fail "ntfy message does not say it finished"
+[ "$(jq 'has("call")' "$STUB_BODY")" = false ] || fail "voice call requested without a token"
+rm -f "$STUB_BODY"
+printf 'NTFY_TOKEN=tk_secret\n' >> "$envf"
+notify
+[ "$(jq -r .call "$STUB_BODY")" = +15550001234 ] || fail "voice call missing with phone and token"
+[ "$(cat "$STUB_AUTH")" = "Authorization: Bearer tk_secret" ] || fail "token not sent as bearer header"
+if grep -q -e tk_secret -e 15550001234 "$STUB_LOG"; then fail "token or phone leaked into curl argv"; fi
+rm -f "$STUB_LOG"
+MY_HOOKS_ENV="$T/missing.env" notify
+[ ! -e "$STUB_LOG" ] || fail "notifier called curl without a config"
+
+# The Stop hook pushes once both skills passed, and not before.
+sid="smoke-$$"; st="/tmp/qjs-$sid"; trap 'rm -rf "$T" "$st"' EXIT; mkdir -p "$st"
+printf '{"type":"user","promptId":"p1","uuid":"u1","cwd":"%s","message":{"content":"hi"}}\n' "$HOME/proj" > "$T/t.jsonl"
+stop_hook() { printf '{"cwd":"%s","session_id":"%s","transcript_path":"%s"}' "$HOME/proj" "$sid" "$T/t.jsonl" | PATH="$T/bin:$PATH" "$HOME/.claude/scripts/quality-judge-stop.sh"; }
+rm -f "$STUB_LOG"; stop_hook >/dev/null
+[ ! -e "$STUB_LOG" ] || fail "pushed before the gate and judge passed"
+echo '{"turn":"p1","pass":true,"checks":[{"name":"x","status":"na"}]}' > "$st/gate.json"
+echo '{"turn":"p1","pass":true,"judge":"j","score":10,"mode":"response"}' > "$st/judge.json"
+touch "$st/persisted_session"
+stop_hook >/dev/null
+[ "$(jq -r .title "$STUB_BODY")" = proj ] || fail "Stop hook did not push the session name"
+[ "$(wc -l < "$STUB_LOG" | tr -d " ")" = 1 ] || fail "Stop hook pushed more than once"
+stop_hook >/dev/null
+[ "$(wc -l < "$STUB_LOG" | tr -d " ")" = 1 ] || fail "Stop hook pushed twice in the same turn"
+
 for f in "$HOME"/.claude/scripts/*.sh; do bash -n "$f" || fail "syntax error in $f"; done
 for f in "$HOME"/.claude/scripts/*.py; do python3 -I -m py_compile "$f" || fail "syntax error in $f"; done
 for sk in git-guidelines attack-protection programming-best-practices tests-guidelines quality-gate llm-as-judge; do

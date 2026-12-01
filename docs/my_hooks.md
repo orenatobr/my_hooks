@@ -427,6 +427,12 @@ Em **todo** Stop (decisão do usuário: "sempre bloquear", inclusive em pergunta
 - Estado em `/tmp/qjs-<session>/`: `turn`, `gate.json`, `judge.json`, `judge-raw.txt`, `fail_rounds`, `blocks`, `git_asked`, `persisted_turn`, `persisted_session`.
 - Ainda **não** registrado em `permissions.allow`: `Bash(/Users/renato.pereira/.claude/scripts/quality-gate.sh:*)` e `Bash(/Users/renato.pereira/.claude/scripts/llm-judge.sh:*)` são opcionais (evitam prompt de permissão); o classificador do auto mode negou essa edição como auto-modificação, então o usuário cola as duas linhas se quiser.
 
+### 6.3a `ntfy-notify.sh` (push no celular, desde 2026-12-01)
+
+Chamado por `quality-judge-stop.sh` no passo 7 (gate e judge passaram, vault persistido, stop liberado), no máximo uma vez por turno (`$state/ntfy_sent` guarda o id do turno). Não dispara nas válvulas de segurança nem quando algo falha. Título = nome da sessão (`customTitle` do `/rename`, senão o basename da pasta de origem); corpo diz que terminou.
+
+Decisões: ntfy.sh não envia SMS, publica por tópico, então o número de telefone só serve para a chamada de voz (`call` no JSON, exige `NTFY_TOKEN` e número verificado no plano Pro). O tópico aleatório é o único segredo no servidor público. Tudo fica em `~/.claude/my_hooks.env` (0600, no `.gitignore`), nunca no repositório; o instalador pede o número só no primeiro setup interativo. O arquivo é lido por parsing de `KEY=valor` (nunca `source`), o corpo e o token passam por arquivos 0600 (não aparecem no `ps`) e uma falha de rede nunca bloqueia o stop (`curl --max-time 6`, sempre `exit 0`).
+
 ### 6.3b `fable-judge-stop.sh` (legado, não registrado desde 2026-10-25; histórico das decisões)
 
 O que está abaixo descreve o hook antigo. A lógica de juiz (Fable com fallback Opus, `parse_score`, `judge_unavailable`, prompts de diff e goal) foi movida para o `llm-judge.sh`; a de persistência no vault e git virou os passos 5 e 6 do `quality-judge-stop.sh`.
