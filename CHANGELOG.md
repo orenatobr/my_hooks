@@ -10,6 +10,13 @@ This project does not publish versioned releases yet, so entries live under
 
 ### Added
 
+- `./install.sh --with-ide` installs the `terminal-on-start` extension into the
+  `code` and `antigravity-ide` CLIs it finds (missing ones are skipped). On every
+  window start it moves the panel to the bottom and shows the terminal, which a
+  workspace saved with the panel hidden would otherwise reopen without. The
+  extension is packaged as a `.vsix` by `ide/build-vsix.py` (no `vsce` or npm).
+  Checked in an isolated Antigravity IDE 1.107 profile; VS Code itself is not
+  installed on the dev machine, so that path is covered by the stubbed smoke test only.
 - `./install.sh` now pins the models in `settings/core.json`: `model` Sonnet 5.5,
   `advisorModel` Opus 5.5, `effortLevel` high (also under `modelSettings` for
   Sonnet 5.5, where `/effort` stores it) and `CLAUDE_CODE_SUBAGENT_MODEL` Haiku 5.5.

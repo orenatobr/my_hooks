@@ -11,7 +11,7 @@ Everything these hooks print or send to a model is en-US: `systemMessage` text, 
 1. Run `./install.sh --check`. If it reports a missing required tool (`bash`, `jq`, `python3`, `git`), install it, then rerun. Tell the user about missing optional tools and plugins, but do not block on them.
 2. Install the third-party pieces listed in README.md under Prerequisites if absent: the `andrej-karpathy-skills` plugin, the `humanizer` skill, the `graphify` skill and CLI. If you cannot fetch one, say so and continue.
 3. Run `./install.sh --dry-run` and read the output.
-4. Run `./install.sh`. Add `--with-iterm` only if the user runs iTerm2 and `--with-mod` only if they want `/diff` and the editor opened on session start. The install always pins `model`, `advisorModel`, `effortLevel`, `modelSettings` and `env.CLAUDE_CODE_SUBAGENT_MODEL` (see `settings/core.json`); tell the user before overwriting their own choices.
+4. Run `./install.sh`. Add `--with-iterm` only if the user runs iTerm2, `--with-mod` only if they want `/diff` and the editor opened on session start, and `--with-ide` only if they use VS Code or Antigravity IDE and want the bottom terminal visible on every window start (it installs a small extension through the `code` and `antigravity-ide` CLIs, whichever exist). The install always pins `model`, `advisorModel`, `effortLevel`, `modelSettings` and `env.CLAUDE_CODE_SUBAGENT_MODEL` (see `settings/core.json`); tell the user before overwriting their own choices.
 5. Run `./tests/smoke.sh`. It must print `smoke: OK`.
 6. Tell the user to restart Claude Code and run `/hooks`.
 
@@ -23,6 +23,7 @@ If a hook script edit is denied because the harness treats it as self-modificati
 - `skills/`: skills written for these hooks, copied to `~/.claude/skills`
 - `settings/core.json`, `iterm.json`, `mod.json`: hook registrations merged into `~/.claude/settings.json`
 - `mods/git-diff-on-start/`: optional Claude Code mod
+- `ide/terminal-on-start/`: optional VS Code and Antigravity IDE extension that shows the bottom terminal on start; `ide/build-vsix.py` packages it for `--install-extension`
 - `tests/smoke.sh`: installer and en-US check in a temporary HOME
 - `docs/my_hooks.md`: long design notes, decisions and pitfalls
 
