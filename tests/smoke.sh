@@ -47,7 +47,7 @@ fi
 
 # ntfy.sh push: topic created once and kept, phone number only in the 0600 env file, payload checked with a stubbed curl.
 envf="$HOME/.claude/my_hooks.env"
-mode() { stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }
+mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }  # GNU first: BSD rejects -c, GNU accepts -f with another meaning
 [ -f "$envf" ] || fail "install did not create my_hooks.env"
 [ "$(mode "$envf")" = 600 ] || fail "my_hooks.env is not mode 600"
 topic="$(sed -n 's/^NTFY_TOPIC=//p' "$envf")"
@@ -96,9 +96,9 @@ echo '{"turn":"p1","pass":true,"judge":"j","score":10,"mode":"response"}' > "$st
 touch "$st/persisted_session"
 stop_hook >/dev/null
 [ "$(jq -r .title "$STUB_BODY")" = proj ] || fail "Stop hook did not push the session name"
-[ "$(wc -l < "$STUB_LOG" | tr -d " ")" = 1 ] || fail "Stop hook pushed more than once"
+[ "$(wc -l < "$STUB_LOG" | tr -d " ")" = 1 ] || fail "Stop hook did not push exactly once per release"
 stop_hook >/dev/null
-[ "$(wc -l < "$STUB_LOG" | tr -d " ")" = 1 ] || fail "Stop hook pushed twice in the same turn"
+[ "$(wc -l < "$STUB_LOG" | tr -d " ")" = 2 ] || fail "a released stop did not push (another hook may have overridden the first release, the last push is the real end)"
 
 for f in "$HOME"/.claude/scripts/*.sh; do bash -n "$f" || fail "syntax error in $f"; done
 for f in "$HOME"/.claude/scripts/*.py; do python3 -I -m py_compile "$f" || fail "syntax error in $f"; done

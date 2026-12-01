@@ -172,13 +172,12 @@ if [ ! -f "$flag" ]; then
         Persisting findings in the Obsidian vault: $folder"
 fi
 
-# 7. Done. Push to the phone once per turn (no-op when ntfy is not configured).
-if [ "$(cat "$state/ntfy_sent" 2>/dev/null)" != "$turn" ]; then
-  printf '%s' "$turn" > "$state/ntfy_sent"
-  session_name="$(jq -r 'select(.customTitle != null) | .customTitle' "$transcript_path" 2>/dev/null | tail -1)"
-  [ -n "$session_name" ] || session_name="$(basename "$origin_cwd")"
-  "$SCRIPT_DIR/ntfy-notify.sh" --session "$session_name" >/dev/null 2>&1 || true
-fi
+# 7. Done. Push to the phone (no-op when ntfy is not configured). No once-per-turn guard on
+# purpose: another Stop hook (pr-lint, the /goal gate) can still block this same stop and the
+# turn continues; the push of the last release is the real end of the work.
+session_name="$(jq -r 'select(.customTitle != null) | .customTitle' "$transcript_path" 2>/dev/null | tail -1)"
+[ -n "$session_name" ] || session_name="$(basename "$origin_cwd")"
+"$SCRIPT_DIR/ntfy-notify.sh" --session "$session_name" >/dev/null 2>&1 || true
 summary="$(jq -r '[.checks[] | .name + ": " + .status] | join(" | ")' "$state/gate.json" 2>/dev/null)"
 judge_line="$(jq -r '(.judge) + " " + ((.score // "n/a")|tostring) + "/10 (" + (.mode) + ")"' "$state/judge.json" 2>/dev/null)"
 sysmsg "

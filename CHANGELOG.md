@@ -11,8 +11,9 @@ This project does not publish versioned releases yet, so entries live under
 ### Added
 
 - Phone notification through ntfy.sh when a session finishes: `quality-judge-stop.sh`
-  calls the new `ntfy-notify.sh` once `/quality-gate` and `/llm-as-judge` both
-  passed, once per turn, with the session name as the title. Config lives in
+  calls the new `ntfy-notify.sh` each time it releases a stop after `/quality-gate` and
+  `/llm-as-judge` both passed (the last push is the real end if another Stop hook
+  overrides a release), with the session name as the title. Config lives in
   `~/.claude/my_hooks.env` (mode 600, git-ignored): a random `NTFY_TOPIC`, plus an
   optional `NTFY_PHONE` and `NTFY_TOKEN` that turn the push into an ntfy voice call.
   `./install.sh` asks for the phone number on a first interactive setup (or takes
