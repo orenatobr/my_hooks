@@ -10,6 +10,10 @@ This project does not publish versioned releases yet, so entries live under
 
 ### Added
 
+- `/goal` now also loads `/debug-guidelines`: `goal-start-trigger.sh` adds the
+  "Debugging with /debug-guidelines" line and lists the skill in its REQUIRED
+  instruction, and `goal_skills_gate.py` requires it (seven skills instead of six).
+  The skill itself is not shipped here; `./install.sh --check` notes it when missing.
 - `./install.sh --with-ide` installs the `terminal-on-start` extension into the
   `code` and `antigravity-ide` CLIs it finds (missing ones are skipped). On every
   window start it moves the panel to the bottom and shows the terminal, which a

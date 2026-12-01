@@ -1,7 +1,7 @@
 #!/bin/bash
 # karpathy-guidelines, SessionStart hook.
 # Injects the andrej-karpathy-skills CLAUDE.md content as context. It does NOT
-# tell the model to call the Skill tool: the six-skill load happens only on
+# tell the model to call the Skill tool: the seven-skill load happens only on
 # /goal, via goal-start-trigger.sh (which calls this script with stdin at EOF
 # => SessionStart, KARPATHY_NO_INSTR=1). Normal prompts (UserPromptSubmit) get
 # nothing from here.

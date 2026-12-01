@@ -28,6 +28,7 @@ REQUIRED = (
     "attack-protection",
     "programming-best-practices",
     "git-guidelines",
+    "debug-guidelines",
 )
 MAX_BLOCKS = 4
 STATE_DIR = Path("/tmp")

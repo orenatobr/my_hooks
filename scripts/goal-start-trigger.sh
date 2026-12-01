@@ -58,6 +58,9 @@ append_ctx "programming-best-practices: when writing or reviewing code, apply th
 append_ctx "git-guidelines: when naming a branch or writing a commit, PR title or PR description, apply the /git-guidelines skill (Skill tool): Conventional Commits, EN-US, no em dashes."
 add_line "Following /programming-best-practices and /git-guidelines"
 
+append_ctx "debug-guidelines: when a bug, failure, error or slowdown shows up, apply the /debug-guidelines skill (Skill tool): reproduce first, then diagnose before fixing."
+add_line "Debugging with /debug-guidelines"
+
 folder="$(basename "$cwd")"
 d="$cwd"
 while [ "$d" != "$HOME" ] && [ "$d" != "/" ]; do
@@ -86,7 +89,7 @@ else
   add_line "Obsidian vault: no $folder/MEMORY.md, nothing to read"
 fi
 
-instr='REQUIRED: before any other action, call the Skill tool once for each of: andrej-karpathy-skills:karpathy-guidelines, graphify, humanizer, attack-protection, programming-best-practices, git-guidelines. The user checks the native notice "Skill(...) Successfully loaded skill". Do not write that notice as text. goal_skills_gate.py denies every other tool and blocks the stop until all six were loaded, so call them first, in one message.'
+instr='REQUIRED: before any other action, call the Skill tool once for each of: andrej-karpathy-skills:karpathy-guidelines, graphify, humanizer, attack-protection, programming-best-practices, git-guidelines, debug-guidelines. The user checks the native notice "Skill(...) Successfully loaded skill". Do not write that notice as text. goal_skills_gate.py denies every other tool and blocks the stop until all seven were loaded, so call them first, in one message.'
 context="$instr
 
 $context"
