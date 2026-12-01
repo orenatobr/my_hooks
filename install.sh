@@ -30,7 +30,7 @@ done
 for t in gh claude graphify pre-commit gitleaks; do
   command -v "$t" >/dev/null 2>&1 || say "note: optional tool not found: $t (see README, Prerequisites)"
 done
-for s in andrej-karpathy-skills humanizer graphify; do
+for s in andrej-karpathy-skills humanizer graphify debug-guidelines; do
   { [ -d "$CLAUDE_DIR/skills/$s" ] || ls -d "$CLAUDE_DIR"/plugins/cache/*/"$s"* >/dev/null 2>&1; } \
     || say "note: third-party skill not found: $s (see README, Prerequisites)"
 done

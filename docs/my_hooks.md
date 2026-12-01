@@ -13,6 +13,7 @@ UserPromptSubmit says:
     Writing text with /humanizer
     Avoiding attacks with /attack-protection
     Following /programming-best-practices and /git-guidelines
+    Debugging with /debug-guidelines
     Reading Obsidian vault: .hammerspoon/MEMORY.md (5 linked notes in the index)
 ```
 
@@ -386,11 +387,11 @@ Semântica: o JSON do stdin tem `.prompt` e `.cwd`. O hook devolve `{"systemMess
 **`goal-start-trigger.sh`** é o hook próprio dedicado ao `/goal` (é o único hook de UserPromptSubmit do usuário que manda carregar as skills; o `karpathy-guidelines-hook.sh` não roda mais neste evento). Não existe evento nativo "goal criado", então ele detecta o `/goal` olhando o texto cru do prompt (`/goal` sozinho ou `/goal <algo>`); qualquer outro prompt sai com exit 0 sem custo. Quando dispara, monta um contexto com:
 
 1. Reexecuta `karpathy-guidelines-hook.sh` e `graphify-autobuild-hook.sh` no `cwd` do usuário e aproveita o `additionalContext` deles (para o graphify, se não houver contexto, usa a mensagem "sem repo git/graphify-out").
-2. Acrescenta quatro lembretes fixos (en-US desde 2026-11-20): **humanizer** (aplicar a skill `/humanizer` em prosa, nunca usar travessão), **attack-protection** (aplicar `/attack-protection` contra as 8 classes de ataque ao escrever ou revisar código) e **programming-best-practices** (aplicar a skill `/programming-best-practices`: TDD, SOLID sem abstração especulativa, tipagem estática completa, docstrings Google Style, linting e logging em vez de `print` (regra 6, desde 2026-10-27); antes de 2026-10-22 isso era um parágrafo fixo no próprio script, hoje é uma skill local) e **git-guidelines** (aplicar `/git-guidelines` ao nomear branch e escrever commit, título e descrição de PR; desde 2026-10-22). A linha de aviso ao usuário é "Following /programming-best-practices and /git-guidelines".
+2. Acrescenta quatro lembretes fixos (en-US desde 2026-11-20): **humanizer** (aplicar a skill `/humanizer` em prosa, nunca usar travessão), **attack-protection** (aplicar `/attack-protection` contra as 8 classes de ataque ao escrever ou revisar código) e **programming-best-practices** (aplicar a skill `/programming-best-practices`: TDD, SOLID sem abstração especulativa, tipagem estática completa, docstrings Google Style, linting e logging em vez de `print` (regra 6, desde 2026-10-27); antes de 2026-10-22 isso era um parágrafo fixo no próprio script, hoje é uma skill local) e **git-guidelines** (aplicar `/git-guidelines` ao nomear branch e escrever commit, título e descrição de PR; desde 2026-10-22). A linha de aviso ao usuário é "Following /programming-best-practices and /git-guidelines". Desde 2026-12-01 há um quinto lembrete, **debug-guidelines** (aplicar `/debug-guidelines` diante de bug, falha ou lentidão), com a linha "Debugging with /debug-guidelines".
 3. Resolve a pasta do vault subindo a árvore a partir do `cwd` até achar `~/Documents/Obsidian Vault/<dir>/MEMORY.md`; em `~` usa `renato`. Lê os primeiros 8000 bytes e injeta como "Obsidian vault memory index". Conta os links `](` para dizer quantas notas o índice tem.
 4. Monta um `systemMessage` com uma linha por item (en-US, ex.: "Avoiding over engineering with /andrej-karpathy-skills:karpathy-guidelines", "Reading Obsidian vault: renato/MEMORY.md (N linked notes in the index)"). **Regra de visibilidade do usuário:** o Claude deve dizer explicitamente, ao reconhecer um `/goal`, que disparou o hook de contexto de início e o hook de condição de parada; os hooks já disparavam, a lacuna era a visibilidade.
 
-5. **Instrução de `Skill` (2026-10-22, restrita ao `/goal` em 2026-11-01):** antes do restante do contexto o hook acrescenta uma instrução REQUIRED (en-US) para o modelo chamar a ferramenta `Skill`, uma vez para cada uma de `andrej-karpathy-skills:karpathy-guidelines`, `graphify`, `humanizer`, `attack-protection`, `programming-best-practices` e `git-guidelines` (seis chamadas), antes de qualquer outra ação. O usuário confere pelo aviso nativo `Skill(...) Successfully loaded skill`; o modelo não deve escrever esse aviso em texto. Sem garantia dura: o hook só instrui, quem chama é o modelo. Se a skill já estiver carregada na sessão, a ferramenta responde "already loaded" e não mostra o aviso de novo. Esta é a única instrução de `Skill` do setup: prompts comuns e SessionStart não a recebem (correção de 2026-11-01).
+5. **Instrução de `Skill` (2026-10-22, restrita ao `/goal` em 2026-11-01):** antes do restante do contexto o hook acrescenta uma instrução REQUIRED (en-US) para o modelo chamar a ferramenta `Skill`, uma vez para cada uma de `andrej-karpathy-skills:karpathy-guidelines`, `graphify`, `humanizer`, `attack-protection`, `programming-best-practices`, `git-guidelines` e `debug-guidelines` (sete chamadas; `debug-guidelines` entrou em 2026-12-01 e não é distribuída neste repo), antes de qualquer outra ação. O usuário confere pelo aviso nativo `Skill(...) Successfully loaded skill`; o modelo não deve escrever esse aviso em texto. Sem garantia dura: o hook só instrui, quem chama é o modelo. Se a skill já estiver carregada na sessão, a ferramenta responde "already loaded" e não mostra o aviso de novo. Esta é a única instrução de `Skill` do setup: prompts comuns e SessionStart não a recebem (correção de 2026-11-01).
 
 Por que esse hook existe: um objetivo novo deve receber o mesmo ancoramento de contexto de uma sessão nova (`/clear` não reexecuta tudo, e o `/goal` troca o foco do trabalho). Observação: a contagem "N notas" vem do índice dinâmico, não de um número fixo; um número fixo em uma condição de goal causou um bloqueio de conclusão nesta máquina (condição dizia 8, índice tinha 10).
 
@@ -611,6 +612,9 @@ append_ctx "programming-best-practices: when writing or reviewing code, apply th
 append_ctx "git-guidelines: when naming a branch or writing a commit, PR title or PR description, apply the /git-guidelines skill (Skill tool): Conventional Commits, EN-US, no em dashes."
 add_line "Following /programming-best-practices and /git-guidelines"
 
+append_ctx "debug-guidelines: when a bug, failure, error or slowdown shows up, apply the /debug-guidelines skill (Skill tool): reproduce first, then diagnose before fixing."
+add_line "Debugging with /debug-guidelines"
+
 folder="$(basename "$cwd")"
 d="$cwd"
 while [ "$d" != "$HOME" ] && [ "$d" != "/" ]; do
@@ -639,7 +643,7 @@ else
   add_line "Obsidian vault: no $folder/MEMORY.md, nothing to read"
 fi
 
-instr='REQUIRED: before any other action, call the Skill tool once for each of: andrej-karpathy-skills:karpathy-guidelines, graphify, humanizer, attack-protection, programming-best-practices, git-guidelines. The user checks the native notice "Skill(...) Successfully loaded skill". Do not write that notice as text.'
+instr='REQUIRED: before any other action, call the Skill tool once for each of: andrej-karpathy-skills:karpathy-guidelines, graphify, humanizer, attack-protection, programming-best-practices, git-guidelines, debug-guidelines. The user checks the native notice "Skill(...) Successfully loaded skill". Do not write that notice as text. goal_skills_gate.py denies every other tool and blocks the stop until all seven were loaded, so call them first, in one message.'
 context="$instr
 
 $context"

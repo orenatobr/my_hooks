@@ -54,6 +54,7 @@ done
 out="$(printf '{"prompt":"/goal x","cwd":"%s"}' "$HOME/proj" | "$HOME/.claude/scripts/goal-start-trigger.sh")"
 msg="$(printf '%s' "$out" | jq -r .systemMessage)"
 printf '%s' "$msg" | grep -q 'Writing text with /humanizer' || fail "UserPromptSubmit message is not the en-US text"
+printf '%s' "$msg" | grep -q 'Debugging with /debug-guidelines' || fail "UserPromptSubmit message misses the debug-guidelines line"
 printf '%s\n%s' "$msg" "$(printf '%s' "$out" | jq -r .hookSpecificOutput.additionalContext)" | python3 -I -c '
 import re, sys
 t = sys.stdin.read()

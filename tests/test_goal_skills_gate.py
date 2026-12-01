@@ -1,4 +1,4 @@
-"""Checks for goal_skills_gate: deny until the six skills load, stay silent otherwise."""
+"""Checks for goal_skills_gate: deny until the seven skills load, stay silent otherwise."""
 import json
 import sys
 from pathlib import Path
@@ -32,8 +32,8 @@ def test_gate(tmp_path: Path, monkeypatch: Any) -> None:
     assert gate.decide(payload(none), "stop")["decision"] == "block"
     assert gate.decide(payload(none, tool_name="Skill"), "pretool") is None
     assert gate.decide(payload(none, agent_id="a1"), "pretool") is None
-    some = write(tmp_path, GOAL, gate.REQUIRED[:5])
-    assert "git-guidelines" in gate.decide(payload(some), "stop")["reason"]
+    some = write(tmp_path, GOAL, gate.REQUIRED[:6])
+    assert "debug-guidelines" in gate.decide(payload(some), "stop")["reason"]
     assert gate.decide(payload(write(tmp_path, GOAL, gate.REQUIRED)), "stop") is None
     assert gate.decide(payload(write(tmp_path, "oi", ())), "stop") is None
 

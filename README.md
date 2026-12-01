@@ -6,8 +6,8 @@ What you get:
 
 | Event | Hook | What it does |
 |---|---|---|
-| UserPromptSubmit | `goal-start-trigger.sh` | On `/goal`, loads six skills, the Karpathy guidelines, graphify context and your Obsidian `MEMORY.md` |
-| PreToolUse, Stop | `goal_skills_gate.py` | On a `/goal` turn, denies every tool except `Skill` (and blocks the stop) until the six skills were loaded through the Skill tool |
+| UserPromptSubmit | `goal-start-trigger.sh` | On `/goal`, loads seven skills, the Karpathy guidelines, graphify context and your Obsidian `MEMORY.md` |
+| PreToolUse, Stop | `goal_skills_gate.py` | On a `/goal` turn, denies every tool except `Skill` (and blocks the stop) until the seven skills were loaded through the Skill tool |
 | SessionStart | `karpathy-guidelines-hook.sh` | Injects the Karpathy coding guidelines as context |
 | SessionStart | `graphify-autobuild-hook.sh` | Indexes a git repo in the background and points the model at `/graphify` |
 | PreToolUse | `pr-gate-pretool.py` | Blocks commits, pushes and PRs that break `/git-guidelines` |
@@ -42,6 +42,7 @@ Claude Code plugin and skills that are NOT in this repo (install them yourself):
 | `andrej-karpathy-skills` plugin | `karpathy-guidelines-hook.sh`, `/goal` | marketplace `multica-ai/andrej-karpathy-skills` |
 | `humanizer` skill | `/goal` skill loading | upstream humanizer skill, copy to `~/.claude/skills/humanizer` |
 | `graphify` skill and CLI | `graphify-autobuild-hook.sh`, `/goal` | upstream graphify, copy the skill to `~/.claude/skills/graphify` |
+| `debug-guidelines` skill | `/goal` skill loading | your own copy at `~/.claude/skills/debug-guidelines` (not shipped here) |
 
 Install the Karpathy plugin inside Claude Code:
 
@@ -85,6 +86,7 @@ UserPromptSubmit says:
     Writing text with /humanizer
     Avoiding attacks with /attack-protection
     Following /programming-best-practices and /git-guidelines
+    Debugging with /debug-guidelines
     Reading Obsidian vault: renato/MEMORY.md (5 linked notes in the index)
 ```
 
