@@ -1,0 +1,15 @@
+{
+  "name": "terminal-on-start",
+  "displayName": "Terminal on start",
+  "description": "Shows the bottom terminal panel every time a window starts.",
+  "version": "0.1.0",
+  "publisher": "my-hooks",
+  "license": "MIT",
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Other"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": true }
+  }
+}

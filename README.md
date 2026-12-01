@@ -16,6 +16,7 @@ What you get:
 | Stop | `quality-judge-stop.sh` | Makes the model run `/quality-gate`, then `/llm-as-judge`, before it can stop |
 | SessionStart (optional) | `iterm-session-name.sh` | Names the iTerm2 tab after the project folder |
 | SessionStart (optional mod) | `git-diff-on-start` | Opens `/diff` and the editor when a session starts in a git repo |
+| Editor start (optional extension) | `terminal-on-start` | Shows the bottom terminal every time a VS Code or Antigravity IDE window starts |
 
 ## Prerequisites
 
@@ -65,6 +66,7 @@ cd my_hooks
 ./install.sh --dry-run        # preview, changes nothing
 ./install.sh                  # core hooks
 ./install.sh --with-iterm --with-mod   # also the iTerm2 and git-diff-on-start extras
+./install.sh --with-ide                # bottom terminal on start in VS Code / Antigravity IDE
 ```
 
 The installer copies scripts to `~/.claude/scripts`, skills to `~/.claude/skills`, and merges the hook registrations from `settings/*.json` into `~/.claude/settings.json`. It also sets `model` (Sonnet 5.5), `advisorModel` (Opus 5.5), `effortLevel` (high) and `env.CLAUDE_CODE_SUBAGENT_MODEL` (Haiku 5.5); edit `settings/core.json` to pick other models. It keeps every other key, never adds a hook twice, and saves a backup of anything it replaces under `~/.claude/backups/my_hooks-<timestamp>/`. Set `CLAUDE_DIR` to install somewhere else.

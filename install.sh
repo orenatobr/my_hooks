@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # Installs the my_hooks Claude Code hooks into ~/.claude (or $CLAUDE_DIR).
 # Idempotent: re-running changes nothing. Existing files that differ are backed up first.
-# Usage: ./install.sh [--dry-run] [--with-iterm] [--with-mod] [--check]
+# Usage: ./install.sh [--dry-run] [--with-iterm] [--with-mod] [--with-ide] [--check]
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLAUDE_DIR="${CLAUDE_DIR:-$HOME/.claude}"
-dry=0; iterm=0; mod=0; check=0
+dry=0; iterm=0; mod=0; ide=0; check=0
 for a in "$@"; do
   case "$a" in
     --dry-run) dry=1 ;;
     --with-iterm) iterm=1 ;;
     --with-mod) mod=1 ;;
+    --with-ide) ide=1 ;;
     --check) check=1 ;;
     -h|--help) sed -n '2,5p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $a" >&2; exit 2 ;;
@@ -69,6 +70,22 @@ if [ "$mod" = 1 ]; then
   backup_if_differs "$REPO/mods/git-diff-on-start" "$dst"
   run mkdir -p "$dst"
   run cp -R "$REPO/mods/git-diff-on-start/." "$dst/"
+fi
+
+# 4b. Optional editor extension: shows the bottom terminal every time a window starts.
+# Installed into each editor CLI found (VS Code `code`, `antigravity-ide`); missing ones are skipped.
+if [ "$ide" = 1 ]; then
+  ide_found=0
+  vsix_dir="$(mktemp -d)"
+  [ "$dry" = 1 ] || python3 -I "$REPO/ide/build-vsix.py" "$REPO/ide/terminal-on-start" "$vsix_dir/terminal-on-start.vsix"
+  for cli in code antigravity-ide; do
+    command -v "$cli" >/dev/null 2>&1 || continue
+    ide_found=1
+    run "$cli" --install-extension "$vsix_dir/terminal-on-start.vsix" --force \
+      || say "warning: $cli could not install the extension"
+  done
+  rm -rf "$vsix_dir"
+  [ "$ide_found" = 1 ] || say "note: no editor CLI (code, antigravity-ide) on PATH, skipped --with-ide"
 fi
 
 # 5. Merge hook registrations into settings.json without touching other keys.
