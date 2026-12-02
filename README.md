@@ -78,7 +78,7 @@ cd my_hooks
 
 When `/quality-gate` and `/llm-as-judge` both pass and the stop is released, `ntfy-notify.sh` publishes a push titled with the session name (the `/rename` title, or the project folder) that says Claude Code finished. Nothing is sent when either check fails or a safety valve releases the stop.
 
-The same topic also gets a push when a tool call is about to wait for your approval. `ask_notify.py` reads `permissions.ask` from `~/.claude/settings.json`, `<project>/.claude/settings.json` and `<project>/.claude/settings.local.json`; on a match (for example `Bash(gh pr merge:*)` or an MCP tool name) it publishes "Waiting for your approval. Matched ask rule: ..." titled with the session name, without a voice call. Only the rule goes out, never the command, because commands can hold secrets. Rules with a specifier on a non-Bash tool (`Read(./.env)`) are not matched yet.
+The same topic also gets a push when a tool call is about to wait for your approval. `ask_notify.py` reads `permissions.ask` from `~/.claude/settings.json`, `<project>/.claude/settings.json` and `<project>/.claude/settings.local.json`; on a match (for example `Bash(gh pr merge:*)` or an MCP tool name) it publishes "Waiting for your approval. Matched ask rule: ..." titled with the session name, without a voice call. Only the rule goes out, never the command, because commands can hold secrets. File tools (`Read`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit`) match path globs like `Read(./.env)` or `Edit(./src/**)`, and `WebFetch(domain:example.com)` matches the host. Other tools with a specifier (`Grep(...)`) are not matched.
 
 The installer writes `~/.claude/my_hooks.env` (mode 600, outside this repo and git-ignored) with:
 

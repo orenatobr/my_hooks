@@ -57,7 +57,6 @@ def test_bare_and_mcp_rules() -> None:
     assert an.matching_rule(ASK, "mcp__plugin_github_github__get_me", {}) is None
     assert an.matching_rule(["mcp__plugin_github_github"], "mcp__plugin_github_github__get_me", {}) is not None
     assert an.matching_rule(["mcp__fly__*"], "mcp__fly__fly-apps-destroy", {}) == "mcp__fly__*"
-    assert an.matching_rule(["Read(./.env)"], "Read", {"file_path": "./.env"}) is None  # ponytail ceiling
     assert an.matching_rule([], "Bash", {"command": "git merge"}) is None
     assert an.matching_rule(ASK, "Bash", {}) is None
 
@@ -151,3 +150,27 @@ def test_never_fails_the_hook(tmp_path: Path) -> None:
     bad = subprocess.run([sys.executable, "-I", str(SCRIPTS / "ask_notify.py")], input="{broken", text=True,
                          capture_output=True, timeout=20, check=False)
     assert bad.returncode == 0
+
+
+@pytest.mark.parametrize(
+    "rule, tool, tool_input, expected",
+    [
+        ("Read(./.env)", "Read", {"file_path": "/proj/.env"}, True),
+        ("Read(./.env)", "Read", {"file_path": "/proj/src/.env"}, False),
+        ("Read(./.env)", "Write", {"file_path": "/proj/.env"}, False),  # the rule names another tool
+        ("Edit(./src/**)", "Edit", {"file_path": "/proj/src/a/b.py"}, True),
+        ("Edit(./src/*)", "Edit", {"file_path": "/proj/src/a/b.py"}, False),  # * stays inside one folder
+        ("Write(//etc/*)", "Write", {"file_path": "/etc/hosts"}, True),
+        ("Read(/secrets/**)", "Read", {"file_path": "/proj/secrets/k.txt"}, True),  # leading / is project-relative
+        ("Read(~/.ssh/**)", "Read", {"file_path": str(Path.home() / ".ssh" / "id_rsa")}, True),
+        ("Read(./.env)", "Read", {"file_path": "./.env"}, True),  # relative input resolves against the cwd
+        ("Read(./.env)", "Read", {}, False),
+        ("WebFetch(domain:example.com)", "WebFetch", {"url": "https://example.com/a?b=1"}, True),
+        ("WebFetch(domain:example.com)", "WebFetch", {"url": "https://evil-example.com/"}, False),
+        ("WebFetch(domain:*.example.com)", "WebFetch", {"url": "https://api.example.com/"}, True),
+        ("WebFetch(domain:example.com)", "WebFetch", {}, False),
+        ("Grep(foo)", "Grep", {"pattern": "foo"}, False),  # no argument matcher for this tool
+    ],
+)
+def test_tool_specifiers(rule: str, tool: str, tool_input: dict[str, Any], expected: bool) -> None:
+    assert (an.matching_rule([rule], tool, tool_input, cwd="/proj") == rule) is expected

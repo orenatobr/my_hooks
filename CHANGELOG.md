@@ -10,6 +10,9 @@ This project does not publish versioned releases yet, so entries live under
 
 ### Added
 
+- `ask_notify.py` now also matches specifiers on non-Bash tools: path globs for `Read`,
+  `Edit`, `Write`, `MultiEdit` and `NotebookEdit` (`Read(./.env)`, `Edit(./src/**)`) and
+  `WebFetch(domain:example.com)`.
 - Push to the phone before any tool call that needs approval: the new `ask_notify.py`
   PreToolUse hook matches each call against `permissions.ask` (user, project and local
   settings; `Bash(prefix:*)` and glob rules, compound commands, bare tool names and MCP
