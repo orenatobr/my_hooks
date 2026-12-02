@@ -19,6 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +27,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 SEPARATORS = ";&|\n()`"
 # Leading `VAR=value` words and a few wrappers do not change which program asks for approval.
 PREFIX = re.compile(r"""^(?:(?:sudo|time|nohup|command|exec|env)\s+|[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)\s+)+""")
+FILE_TOOLS = ("Read", "Edit", "Write", "MultiEdit", "NotebookEdit")
 RULE = re.compile(r"(?P<tool>[^()]+?)(?:\((?P<spec>.*)\))?", re.S)
 
 
@@ -72,13 +74,38 @@ def _bash_matches(spec: str, segment: str) -> bool:
     return re.fullmatch(pattern, segment, re.S) is not None
 
 
-def matching_rule(rules: list[str], tool: str, tool_input: dict[str, Any]) -> str | None:
+def _path_pattern(spec: str, cwd: str) -> str:
+    """Regex source for a path rule: ``//x`` absolute, ``~/x`` home, ``/x`` and ``./x`` under the cwd."""
+    if spec.startswith("//"):
+        spec = spec[1:]
+    elif spec.startswith("~/"):
+        spec = str(Path.home()) + spec[1:]
+    else:
+        spec = os.path.join(cwd, spec.lstrip("/") if spec.startswith("/") else spec)
+    spec = os.path.normpath(spec)
+    return "".join({"**": ".*", "*": "[^/]*"}.get(tok, re.escape(tok)) for tok in re.split(r"(\*\*|\*)", spec))
+
+
+def _arg_matches(tool: str, spec: str, tool_input: dict[str, Any], cwd: str) -> bool:
+    """Match the specifier of a non-Bash rule: a path glob for file tools, ``domain:`` for WebFetch."""
+    if tool in FILE_TOOLS:
+        raw = tool_input.get("file_path") or tool_input.get("notebook_path") or tool_input.get("path")
+        return isinstance(raw, str) and re.fullmatch(_path_pattern(spec, cwd), os.path.normpath(os.path.join(cwd, raw))) is not None
+    if tool == "WebFetch" and spec.startswith("domain:"):
+        url = tool_input.get("url")
+        host = (urlparse(url).hostname or "") if isinstance(url, str) else ""
+        return re.fullmatch(_glob(spec[len("domain:"):].lower()), host.lower()) is not None
+    return False
+
+
+def matching_rule(rules: list[str], tool: str, tool_input: dict[str, Any], cwd: str = "") -> str | None:
     """Return the first ask rule that this tool call matches, or ``None``.
 
     Args:
         rules: Entries of ``permissions.ask``.
         tool: The ``tool_name`` of the call.
         tool_input: The ``tool_input`` of the call (free-form JSON from the harness).
+        cwd: Working directory that relative path rules and inputs resolve against.
 
     Returns:
         The matching rule text, or ``None`` when the call needs no approval.
@@ -92,8 +119,10 @@ def matching_rule(rules: list[str], tool: str, tool_input: dict[str, Any]) -> st
         if tool == "Bash" and name == "Bash":
             if spec is None or (isinstance(command, str) and any(_bash_matches(spec, s) for s in split_commands(command))):
                 return rule
-        # ponytail: a specifier on a non-Bash tool, like Read(./.env), is not matched; add per-tool arg matching if needed.
         elif spec is None and (re.fullmatch(_glob(name), tool) or (name.startswith("mcp__") and tool.startswith(name + "__"))):
+            return rule
+        # ponytail: only file tools (path globs) and WebFetch(domain:) take a specifier; Grep, Glob and others never match one.
+        elif spec is not None and name == tool and _arg_matches(tool, spec, tool_input, cwd):
             return rule
     return None
 
@@ -153,7 +182,7 @@ def main() -> int:
     cwd = payload.get("cwd") or ""
     tool_input = payload.get("tool_input")
     rule = matching_rule(load_ask_rules(settings_paths(cwd)), payload.get("tool_name") or "",
-                         tool_input if isinstance(tool_input, dict) else {})
+                         tool_input if isinstance(tool_input, dict) else {}, cwd)
     if rule:
         notify(session_name(payload.get("transcript_path") or "", cwd), rule)
     return 0
