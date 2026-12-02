@@ -14,6 +14,7 @@ What you get:
 | PostToolUse | `feedback-loop.sh` | Runs the project's lint, type and test commands after every edit |
 | Stop | `pr-lint-stop.sh` | Lints every PR the session opened |
 | Stop | `quality-judge-stop.sh` | Makes the model run `/quality-gate`, then `/llm-as-judge`, before it can stop |
+| PreToolUse | `ask_notify.py` | Pushes to your phone (ntfy.sh, titled with the session name) right before a tool call that matches a `permissions.ask` rule |
 | Stop | `ntfy-notify.sh` | Called by the hook above once both passed: pushes "finished" with the session name to your phone through ntfy.sh |
 | SessionStart (optional) | `iterm-session-name.sh` | Names the iTerm2 tab after the project folder |
 | SessionStart (optional mod) | `git-diff-on-start` | Opens `/diff` and the editor when a session starts in a git repo |
@@ -76,6 +77,8 @@ cd my_hooks
 ### Phone notification (ntfy.sh)
 
 When `/quality-gate` and `/llm-as-judge` both pass and the stop is released, `ntfy-notify.sh` publishes a push titled with the session name (the `/rename` title, or the project folder) that says Claude Code finished. Nothing is sent when either check fails or a safety valve releases the stop.
+
+The same topic also gets a push when a tool call is about to wait for your approval. `ask_notify.py` reads `permissions.ask` from `~/.claude/settings.json`, `<project>/.claude/settings.json` and `<project>/.claude/settings.local.json`; on a match (for example `Bash(gh pr merge:*)` or an MCP tool name) it publishes "Waiting for your approval. Matched ask rule: ..." titled with the session name, without a voice call. Only the rule goes out, never the command, because commands can hold secrets. Rules with a specifier on a non-Bash tool (`Read(./.env)`) are not matched yet.
 
 The installer writes `~/.claude/my_hooks.env` (mode 600, outside this repo and git-ignored) with:
 
