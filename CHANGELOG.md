@@ -10,6 +10,12 @@ This project does not publish versioned releases yet, so entries live under
 
 ### Added
 
+- Push to the phone before any tool call that needs approval: the new `ask_notify.py`
+  PreToolUse hook matches each call against `permissions.ask` (user, project and local
+  settings; `Bash(prefix:*)` and glob rules, compound commands, bare tool names and MCP
+  tool names) and calls `ntfy-notify.sh --message`, titled with the session name. Only the
+  matched rule is sent, never the command. `ntfy-notify.sh` gained `--message TEXT`, which
+  uses the bell tag and never starts a voice call.
 - Phone notification through ntfy.sh when a session finishes: `quality-judge-stop.sh`
   calls the new `ntfy-notify.sh` each time it releases a stop after `/quality-gate` and
   `/llm-as-judge` both passed (the last push is the real end if another Stop hook

@@ -13,6 +13,7 @@ jq empty "$s" || fail "settings.json invalid"
 [ "$(jq -r .theme "$s")" = dark ] || fail "existing keys were not preserved"
 [ "$(jq '.hooks.Stop | length' "$s")" = 4 ] || fail "Stop should hold the original plus 3 new groups"
 [ "$(jq '[.hooks.PreToolUse[].hooks[].command | select(endswith("goal_skills_gate.py pretool"))] | length' "$s")" = 1 ] || fail "goal_skills_gate pretool hook not registered once"
+[ "$(jq '[.hooks.PreToolUse[].hooks[].command | select(endswith("ask_notify.py"))] | length' "$s")" = 1 ] || fail "ask_notify pretool hook not registered once"
 sha1="$(shasum "$s" | cut -d' ' -f1)"
 "$REPO/install.sh" --with-iterm --with-mod >/dev/null
 [ "$(shasum "$s" | cut -d' ' -f1)" = "$sha1" ] || fail "second install changed settings.json (not idempotent)"
@@ -84,6 +85,26 @@ if grep -q -e tk_secret -e 15550001234 "$STUB_LOG"; then fail "token or phone le
 rm -f "$STUB_LOG"
 MY_HOOKS_ENV="$T/missing.env" notify
 [ ! -e "$STUB_LOG" ] || fail "notifier called curl without a config"
+
+# --message pushes the given text (bell tag) and never turns it into a voice call, even with phone and token.
+rm -f "$STUB_BODY"
+PATH="$T/bin:$PATH" "$HOME/.claude/scripts/ntfy-notify.sh" --session my-session --message "custom text"
+[ "$(jq -r .message "$STUB_BODY")" = "custom text" ] || fail "--message text was not sent"
+[ "$(jq -r '.tags[0]' "$STUB_BODY")" = bell ] || fail "--message push has no bell tag"
+[ "$(jq 'has("call")' "$STUB_BODY")" = false ] || fail "--message push requested a voice call"
+
+# PreToolUse push: only calls that match permissions.ask notify, with the session name and no command text.
+jq '.permissions.ask = ["Bash(gh pr merge:*)"]' "$s" > "$T/settings.tmp" && mv "$T/settings.tmp" "$s"
+ask_hook() { printf '{"tool_name":"Bash","tool_input":{"command":"%s"},"cwd":"%s","transcript_path":"%s"}' "$1" "$HOME/proj" "$T/t.jsonl" | PATH="$T/bin:$PATH" "$HOME/.claude/scripts/ask_notify.py"; }
+waited() { for _ in $(seq 1 50); do [ -e "$1" ] && return 0; sleep 0.1; done; return 1; }
+printf '{"type":"user","promptId":"p1","uuid":"u1","cwd":"%s","message":{"content":"hi"}}\n' "$HOME/proj" > "$T/t.jsonl"
+rm -f "$STUB_BODY" "$STUB_LOG"; ask_hook "ls -la"; sleep 1
+[ ! -e "$STUB_LOG" ] || fail "ask_notify pushed for a command that needs no approval"
+ask_hook "gh pr merge 9 --admin"; waited "$STUB_BODY" || fail "ask_notify did not push for an ask rule"
+[ "$(jq -r .title "$STUB_BODY")" = proj ] || fail "ask_notify push is not titled with the session name"
+jq -e '.message | test("gh pr merge:\\*")' "$STUB_BODY" >/dev/null || fail "ask_notify push does not name the matched rule"
+if grep -q "pr merge 9" "$STUB_BODY"; then fail "ask_notify leaked the command text into the push"; fi
+rm -f "$STUB_BODY" "$STUB_LOG"
 
 # The Stop hook pushes once both skills passed, and not before.
 sid="smoke-$$"; st="/tmp/qjs-$sid"; trap 'rm -rf "$T" "$st"' EXIT; mkdir -p "$st"

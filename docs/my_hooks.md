@@ -433,6 +433,16 @@ Chamado por `quality-judge-stop.sh` no passo 7 (gate e judge passaram, vault per
 
 Decisões: ntfy.sh não envia SMS, publica por tópico, então o número de telefone só serve para a chamada de voz (`call` no JSON, exige `NTFY_TOKEN` e número verificado no plano Pro). O tópico aleatório é o único segredo no servidor público. Tudo fica em `~/.claude/my_hooks.env` (0600, no `.gitignore`), nunca no repositório; o instalador pede o número só no primeiro setup interativo. O arquivo é lido por parsing de `KEY=valor` (nunca `source`), o corpo e o token passam por arquivos 0600 (não aparecem no `ps`) e uma falha de rede nunca bloqueia o stop (`curl --max-time 6`, sempre `exit 0`).
 
+### 6.3c `ask_notify.py` (push antes de pedir aprovação, desde 2026-12-02)
+
+Hook PreToolUse sem matcher (roda em toda ferramenta, timeout 10). Lê `permissions.ask` de `~/.claude/settings.json` (ou `$CLAUDE_DIR`), `<projeto>/.claude/settings.json` e `.claude/settings.local.json` (`$CLAUDE_PROJECT_DIR` ou o `cwd` do payload) e, se a chamada casa com alguma regra, dispara `ntfy-notify.sh --session <nome> --message "Waiting for your approval. Matched ask rule: <regra>"` em segundo plano (`Popen` com `start_new_session`, para o prompt de aprovação não esperar a rede). Não imprime nada e sempre sai 0: nunca muda o fluxo de permissão.
+
+Casamento: `Bash(prefixo:*)` (prefixo em fronteira de palavra, também o prefixo sozinho), `Bash(glob com *)`, `Bash` puro, nome de ferramenta puro, `mcp__servidor` (todas as ferramentas do servidor) e globs em nomes MCP. O comando é quebrado em comandos simples por `; & | ( ) \` e quebra de linha fora de aspas, e `VAR=x`, `sudo`, `time`, `nohup`, `command`, `exec` e `env` no início são ignorados. Aspas abertas casam até o fim da linha (melhor avisar de mais do que de menos).
+
+Decisões: (1) só a **regra** vai para o ntfy, nunca o comando, porque o tópico é público e o comando pode ter segredo; (2) sem chamada de voz (`--message` nunca liga), a ligação é só para o fim da sessão; (3) o nome da sessão segue o `quality-judge-stop.sh` (`customTitle` do `/rename`, senão o basename da pasta de origem); (4) o push sai antes do prompt, mesmo em modo que aprova sozinho (bypass), porque a regra ask é o critério. Limite conhecido (`ponytail:` no código): regra com especificador em ferramenta que não é Bash (`Read(./.env)`, `WebFetch(domain:x)`) não casa; `$(...)` dentro de aspas duplas não é aberto.
+
+Testes: `tests/test_ask_notify.py` (casamento, carga das regras, nome da sessão e e2e com servidor HTTP local no lugar do ntfy) e o trecho do `tests/smoke.sh` com `curl` falso.
+
 ### 6.3b `fable-judge-stop.sh` (legado, não registrado desde 2026-10-25; histórico das decisões)
 
 O que está abaixo descreve o hook antigo. A lógica de juiz (Fable com fallback Opus, `parse_score`, `judge_unavailable`, prompts de diff e goal) foi movida para o `llm-judge.sh`; a de persistência no vault e git virou os passos 5 e 6 do `quality-judge-stop.sh`.
